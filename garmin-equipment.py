@@ -13,13 +13,13 @@ GEAR_IMAGES = {
     "HOKA Clifton 9": "https://res.cloudinary.com/ekoweb/image/upload/s--KeVl-C3C--/f_auto,h_600,q_auto:eco,w_600/v1/products/9-160057/views/9-160057__1127895-ftg_01",
     "HOKA Skyflow 1": "https://i.ibb.co/1YMvP8zT/Skyflow.jpg",
     "Saucony Ride 18": "https://www.misterrunning.com/images/2025-media-06/s21000-227_F.jpg",
-    "Saucony Endorphin Pro 4": "https://www.ashisports.es/35718-large_default/xsaucony-endorphin-pro-4-hombre-s20939-30.webp.pagespeed.ic.F0IOXad98R.webp",
+    "Saucony Endorphin Pro 4": "https://i.ibb.co/DHbXkrDS/saucony-endorphin-pro-4-chaussures-homme-761468-1-fz.jpg",
     "Asics Superblast 2": "https://www.365rider.com/88824-large_default/zapatillas-asics-superblast-2-verde-blanco-ss25-unisex.jpg",
     "Adidas Adizero EVO SL": "https://assets.adidas.com/images/w_500,f_auto,q_auto/a0f46605e6b242e5baad7ba3aeccb409_9366/Zapatilla_Adizero_EVO_SL_Plateado_JR3419_01_00_standard.jpg",
     "Nike Vomero Plus": "https://canarias.base.net/cdn/shop/files/1-original_8ee025da-2323-4178-85b9-82f002332bda.jpg?v=1761112011&width=1500",
     "ASICS GEL-Kayano 32": "https://dam.elcorteingles.es/producto/www-001017730883216-00.jpg",
     "ASICS Metaspeed Sky Tokyo": "https://images.asics.com/is/image/asics/1013A162_600_SR_RT_GLB",
-    "On Cloudmonster Hyper": "https://i.ibb.co/nsP84Sx3/hyper-image.webp",
+    "On Cloudmonster Hyper": "https://i.ibb.co/FqXbv71r/zapatilla-on-cloudmonster-3-hyper-mujer-ivory-flurry-0.webp",
     # Add more mappings as needed
 }
 
