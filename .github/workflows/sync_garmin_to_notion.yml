@@ -76,6 +76,9 @@ jobs:
           NOTION_SLEEP_DB_ID: ${{ secrets.NOTION_SLEEP_DB_ID }}
           NOTION_EQ_DB_ID: ${{ secrets.NOTION_EQ_DB_ID }}
           NOTION_EX_DB_ID: ${{ secrets.NOTION_EX_DB_ID }}
+          # Variable del repositorio (Settings → Secrets and variables → Actions → Variables).
+          # Vacía o sin crear: el script sigue escribiendo los ejercicios de gimnasio.
+          GYM_APP_DESDE: ${{ vars.GYM_APP_DESDE }}
           TZ: 'Europe/Madrid'
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: |

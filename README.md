@@ -30,6 +30,16 @@ GitHub → Actions → *Sync Garmin to Notion* → **Run workflow**:
 Los IDs de Plan de entrenamiento, Informes diarios, Carreras y Contexto entrenador están en `daily_report.py`
 (se pueden sobrescribir por variable de entorno). La integración de Notion necesita acceso a la página *Deporte*.
 
+### Ejercicios de gimnasio: reloj o app propia
+Variable del repositorio `GYM_APP_DESDE` (*Settings → Secrets and variables → Actions → Variables*), formato `AAAA-MM-DD`:
+- **Vacía o sin crear:** el script escribe en *Tracking ejercicios* los ejercicios que registra el reloj, como siempre.
+- **Con fecha:** las actividades de fuerza desde ese día (hora de Madrid) ya no escriben en *Tracking ejercicios*,
+  porque los registra la app de gimnasio. La actividad se sigue guardando en *Actividades* y enlazando con el *Plan*.
+  Las filas anteriores no se tocan.
+- **Mal escrita:** se avisa en el log y se trata como vacía.
+
+En local, la misma variable va en `.env`.
+
 ### En local
 ```bash
 cp .env.example .env      # y rellenar credenciales

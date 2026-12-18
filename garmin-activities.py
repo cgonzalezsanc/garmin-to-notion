@@ -357,8 +357,7 @@ def link_plan_session(client, activity_page_id, activity, activity_type):
     if not activity_page_id or activity_page_id == "dry-run":
         return
 
-    start = datetime.strptime(activity.get('startTimeGMT'), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    day = start.astimezone(local_tz).date().isoformat()
+    day = activity_madrid_date(activity).isoformat()
     sessions = client.data_sources.query(
         data_source_id=PLAN_DATA_SOURCE_ID,
         filter={"property": "Fecha", "date": {"equals": day}},
@@ -880,12 +879,48 @@ def update_exercise_entry(client, database_exercises_id, existing_page, activity
     client.pages.update(**update)
     print(f"Updated exercise: {nombre_ejercicio}")
 
+def activity_madrid_date(activity):
+    """Fecha de la actividad en hora de Madrid (startTimeGMT viene en UTC)."""
+    start = datetime.strptime(activity.get('startTimeGMT'), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    return start.astimezone(local_tz).date()
+
+
+_GYM_APP_DESDE = "sin leer"
+
+
+def gym_app_desde():
+    """
+    GYM_APP_DESDE (AAAA-MM-DD): desde ese día (hora de Madrid) los ejercicios de
+    gimnasio los escribe la app propia en Tracking ejercicios y el script deja de
+    hacerlo, para no duplicarlos. Vacía o sin definir: todo sigue como siempre.
+    Mal escrita: se avisa y se trata como vacía.
+    """
+    global _GYM_APP_DESDE
+    if _GYM_APP_DESDE == "sin leer":
+        raw = (os.getenv("GYM_APP_DESDE") or "").strip()
+        _GYM_APP_DESDE = None
+        if raw:
+            try:
+                _GYM_APP_DESDE = datetime.strptime(raw, "%Y-%m-%d").date()
+                print(f"GYM_APP_DESDE={raw}: desde ese día los ejercicios los escribe la app")
+            except ValueError:
+                print(f"Aviso: GYM_APP_DESDE='{raw}' no es una fecha AAAA-MM-DD; se ignora")
+    return _GYM_APP_DESDE
+
+
 def get_activity_detail(client, activity, activity_type, database_exercises_id):
     if activity_type != "Strength":
         return
 
     if not database_exercises_id:
         print(f"Base de datos de ejercicios no encontrada")
+        return
+
+    # Antes de ensure_select_option_exists, para no añadir opciones sin necesidad
+    desde = gym_app_desde()
+    if desde and activity_madrid_date(activity) >= desde:
+        print(f"Ejercicios de '{activity.get('activityName')}' ({activity_madrid_date(activity)}) "
+              f"no se escriben en Tracking ejercicios: los registra la app (GYM_APP_DESDE={desde})")
         return
 
     activity_date = activity.get("startTimeGMT")
