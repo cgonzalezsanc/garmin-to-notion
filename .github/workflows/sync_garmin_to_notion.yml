@@ -17,6 +17,10 @@ on:
         description: 'Dry run (no escribe en Notion)'
         type: boolean
         default: false
+      backfill_vueltas:
+        description: 'Backfill de Vueltas: nº de actividades de carrera (0 = no hacer backfill)'
+        type: string
+        default: '0'
       informe:
         description: 'Informe a generar (auto = según la hora de Madrid)'
         type: choice
@@ -76,6 +80,7 @@ jobs:
           NOTION_SLEEP_DB_ID: ${{ secrets.NOTION_SLEEP_DB_ID }}
           NOTION_EQ_DB_ID: ${{ secrets.NOTION_EQ_DB_ID }}
           NOTION_EX_DB_ID: ${{ secrets.NOTION_EX_DB_ID }}
+          NOTION_LAPS_DB_ID: ${{ secrets.NOTION_LAPS_DB_ID }}
           # Variable del repositorio (Settings → Secrets and variables → Actions → Variables).
           # Vacía o sin crear: el script sigue escribiendo los ejercicios de gimnasio.
           GYM_APP_DESDE: ${{ vars.GYM_APP_DESDE }}
@@ -83,6 +88,20 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: |
           python main.py
+
+      - name: Backfill de vueltas (manual)
+        if: ${{ github.event.inputs.backfill_vueltas != '' && github.event.inputs.backfill_vueltas != '0' }}
+        env:
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
+          NOTION_LAPS_DB_ID: ${{ secrets.NOTION_LAPS_DB_ID }}
+          TZ: 'Europe/Madrid'
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          LIMIT: ${{ github.event.inputs.backfill_vueltas }}
+        run: |
+          python backfill_laps.py --limit "$LIMIT"
 
       - name: Daily report
         # Se ejecuta aunque la sincronización haya fallado en algún script
