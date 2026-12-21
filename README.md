@@ -49,6 +49,16 @@ python daily_report.py --dry-run --tipo diario
 python backfill_km_corridos.py --dry-run --since 2025-06-01
 ```
 
+### Vueltas de carrera (base `Vueltas`)
+Una fila por vuelta de cada actividad de carrera (calle, cinta, pista y trail), con ritmo, GAP, FC, potencia
+(media, máx., normalizada), cadencia y desnivel. Clave única: `Activity Id` + `Nº vuelta` (relanzar nunca duplica).
+- Base de datos: dentro de *Deporte*. ID de la base: `43dbb6e9-4ddc-818e-b6be-ec561384ddde` · data source: `43dbb6e9-4ddc-810c-bffb-000b7b03afec`.
+- Variable/secret `NOTION_LAPS_DB_ID` con el ID de la base. Sin ella, la sincronización diaria no guarda vueltas.
+- Diario: `garmin-activities.py` guarda las vueltas de las carreras nuevas (si la actividad ya tiene vueltas en Notion no vuelve a pedirlas a Garmin).
+- Vueltas sin potencia (actividades antiguas): el campo queda vacío, no 0. Las de cinta llevan `Cinta` marcado.
+- Crear la base: `python backfill_laps.py --create-db` (con `--dry-run` solo muestra la petición).
+- Backfill: `python backfill_laps.py --limit 100` (o `--limit 5` para probar; `--force` reescribe). En GitHub: *Run workflow* → `backfill_vueltas` = 100.
+
 ### Datos añadidos
 - **Actividades**: `Elev Gain (m)`, `Elev Loss (m)`, `Temp (°C)` (mín–máx; Garmin no da media y no siempre la da),
   `Cadence`, `GAP`, `Max HR`, `Km corridos` (tramos más rápidos que 8:00/km; ver `compute_km_corridos`).

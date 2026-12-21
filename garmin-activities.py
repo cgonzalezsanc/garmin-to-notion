@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import laps
 from common import get_garmin, get_notion, get_data_source_id, ensure_properties, format_pace_ms
 import pytz
 import os
@@ -995,6 +996,16 @@ def main(garmin=None, client=None):
             link_plan_session(client, page_id, activity, activity_type)
         except Exception as e:
             print(f"  Aviso: no se pudo enlazar con el Plan ({e})")
+
+        # Vueltas de las carreras (solo si la base Vueltas está configurada)
+        laps_db_id = os.getenv("NOTION_LAPS_DB_ID")
+        if laps_db_id and laps.is_run(activity):
+            try:
+                created, updated, skipped = laps.sync_activity_laps(garmin, client, laps_db_id, activity, page_id)
+                if created or updated:
+                    print(f"  Vueltas: {created} creadas, {updated} actualizadas")
+            except Exception as e:
+                print(f"  Aviso: no se pudieron guardar las vueltas ({e})")
 
 if __name__ == '__main__':
     main()
