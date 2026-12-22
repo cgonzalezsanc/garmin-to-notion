@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import laps
-from common import get_garmin, get_notion, get_data_source_id, ensure_properties, format_pace_ms
+from common import (get_garmin, get_notion, get_data_source_id, ensure_properties, format_pace_ms,
+                    name_prefix, session_prefix)
 import pytz
 import os
 
@@ -343,11 +344,22 @@ PLAN_DATA_SOURCE_ID = os.getenv("NOTION_DS_PLAN", "59f320f1-acce-40f0-bdd9-ffe2b
 PLAN_RUN_TYPES = {"Rodaje", "Tirada larga", "Umbral", "Series", "Tempo", "Competición"}
 
 
+def _title(page, name):
+    """Texto de una propiedad de tipo título de una página de Notion."""
+    items = page["properties"].get(name, {}).get("title") or []
+    return "".join(t.get("plain_text", "") for t in items)
+
+
 def link_plan_session(client, activity_page_id, activity, activity_type):
     """
-    Si en el Plan hay una sesión ese mismo día (hora de Madrid), del tipo
-    compatible, en estado Planificada y sin actividad enlazada, la enlaza y la
-    marca como Hecha. No toca sesiones Modificadas/Saltadas ni ya enlazadas.
+    Enlaza la actividad con una sesión del Plan del mismo día (hora de Madrid) y
+    la marca como Hecha. No toca sesiones Modificadas/Saltadas.
+
+    En carreras manda el prefijo (ver session_prefix): se prefiere la sesión cuyo
+    prefijo coincide con el de la actividad, aunque ya esté enlazada a otra que
+    no coincide (p.ej. el rodaje previo, sincronizado antes que el tempo).
+    Si ninguna coincide, y en gimnasio, se enlaza la primera sesión compatible
+    Planificada y sin actividad.
     """
     if activity_type == "Running":
         compatible = PLAN_RUN_TYPES
@@ -359,21 +371,53 @@ def link_plan_session(client, activity_page_id, activity, activity_type):
         return
 
     day = activity_madrid_date(activity).isoformat()
-    sessions = client.data_sources.query(
+    results = client.data_sources.query(
         data_source_id=PLAN_DATA_SOURCE_ID,
         filter={"property": "Fecha", "date": {"equals": day}},
     ).get("results", [])
-    for s in sessions:
+    sessions = []
+    for s in results:
         props = s["properties"]
         tipo = (props.get("Tipo", {}).get("select") or {}).get("name")
-        estado = (props.get("Estado", {}).get("select") or {}).get("name")
-        linked = props.get("Actividad", {}).get("relation") or []
-        if tipo in compatible and estado in (None, "Planificada") and not linked:
-            client.pages.update(page_id=s["id"], properties={
-                "Actividad": {"relation": [{"id": activity_page_id}]},
-                "Estado": {"select": {"name": "Hecha"}},
-            })
-            print(f"  Plan: sesión del {day} marcada como Hecha")
+        if tipo not in compatible:
+            continue
+        sessions.append({
+            "id": s["id"],
+            "prefix": session_prefix(_title(s, "Sesión"), tipo),
+            "estado": (props.get("Estado", {}).get("select") or {}).get("name"),
+            "linked": [r["id"] for r in props.get("Actividad", {}).get("relation") or []],
+        })
+
+    def link(session, message):
+        client.pages.update(page_id=session["id"], properties={
+            "Actividad": {"relation": [{"id": activity_page_id}]},
+            "Estado": {"select": {"name": "Hecha"}},
+        })
+        print(f"  Plan: {message}")
+
+    def linked_prefix(page_id):
+        return name_prefix(_title(client.pages.retrieve(page_id=page_id), "Activity Name"))
+
+    if activity_type == "Running":
+        prefix = name_prefix(activity.get('activityName'))
+        matching = [s for s in sessions if prefix and s["prefix"] == prefix]
+        if any(activity_page_id in s["linked"] for s in matching):
+            return
+        for s in matching:
+            if not s["linked"] and s["estado"] in (None, "Planificada"):
+                link(s, f"sesión del {day} marcada como Hecha")
+                return
+            if (s["linked"] and s["estado"] in (None, "Planificada", "Hecha")
+                    and all(linked_prefix(i) != prefix for i in s["linked"])):
+                link(s, f"sesión del {day}: enlace sustituido por '{activity.get('activityName')}'")
+                return
+        # Ya está en otra sesión del día: que no ocupe una segunda
+        if any(activity_page_id in s["linked"] for s in sessions):
+            return
+
+    for s in sessions:
+        if s["estado"] in (None, "Planificada") and not s["linked"]:
+            link(s, f"sesión del {day} marcada como Hecha")
             return
 
 

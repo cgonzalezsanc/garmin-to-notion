@@ -27,7 +27,8 @@ import time
 import traceback
 from datetime import date, datetime, timedelta, timezone
 
-from common import MADRID_TZ, get_garmin, get_notion, now_madrid, query_all, ensure_properties
+from common import (MADRID_TZ, get_garmin, get_notion, now_madrid, query_all, ensure_properties,
+                    name_prefix, session_prefix)
 
 # IDs de data sources (API 2025-09-03). Se pueden sobrescribir por entorno.
 DS_ACTIVIDADES = os.getenv("NOTION_DS_ACTIVIDADES", "251bb6e9-4ddc-81e5-9a4c-000b38da493d")
@@ -126,6 +127,30 @@ def date_filter(prop_name, on_or_after=None, on_or_before=None):
 # Métricas
 # ---------------------------------------------------------------------------
 
+def plan_session_for(plan, activity_page, day, same_day_runs):
+    """
+    Sesión del Plan con la que comparar una carrera. Devuelve (sesión, enlazada).
+    1) La enlazada a la actividad.
+    2) La de carrera de ese día con su mismo prefijo.
+    3) Una de ese día sin actividad enlazada, salvo que otra carrera del día
+       tenga su prefijo (un rodaje previo no se compara con el techo del tempo).
+    """
+    for s in plan:
+        if activity_page["id"] in (prop(s, "Actividad") or []):
+            return s, True
+    same_day = [s for s in plan if (prop(s, "Fecha") or "")[:10] == day.isoformat()
+                and prop(s, "Tipo") in RUN_TYPES]
+    prefix = name_prefix(prop(activity_page, "Activity Name"))
+    for s in same_day:
+        if prefix and session_prefix(prop(s, "Sesión"), prop(s, "Tipo")) == prefix:
+            return s, False
+    day_prefixes = {name_prefix(prop(a, "Activity Name")) for a in same_day_runs}
+    for s in same_day:
+        if not prop(s, "Actividad") and session_prefix(prop(s, "Sesión"), prop(s, "Tipo")) not in day_prefixes:
+            return s, False
+    return None, False
+
+
 def compute_metrics(client, garmin, today):
     yesterday = today - timedelta(days=1)
     warnings = []
@@ -168,13 +193,6 @@ def compute_metrics(client, garmin, today):
     past_plan = query_all(client, DS_PLAN,
                           filter=date_filter("Fecha", on_or_after=today - timedelta(days=7), on_or_before=today))
 
-    def plan_session_for(activity_page, day):
-        """Sesión enlazada a la actividad; si no hay, la de carrera de ese mismo día."""
-        linked = [s for s in past_plan if activity_page["id"] in (prop(s, "Actividad") or [])]
-        same_day = [s for s in past_plan if (prop(s, "Fecha") or "")[:10] == day.isoformat()
-                    and prop(s, "Tipo") in RUN_TYPES]
-        return (linked or same_day or [None])[0], bool(linked)
-
     actividades_7d = []
     for a in sorted(activities, key=lambda x: prop(x["page"], "Date") or ""):
         if a["date"] < today - timedelta(days=7):
@@ -182,7 +200,9 @@ def compute_metrics(client, garmin, today):
         p = a["page"]
         sobre_techo = None
         if prop(p, "Activity Type") == "Running":
-            session, enlazada = plan_session_for(p, a["date"])
+            same_day = [x["page"] for x in activities if x["date"] == a["date"]
+                        and prop(x["page"], "Activity Type") == "Running"]
+            session, enlazada = plan_session_for(past_plan, p, a["date"], same_day)
             techo = prop(session, "FC techo") if session else None
             if techo and prop(p, "Activity Id"):
                 minutos, metodo = minutes_above(garmin, int(prop(p, "Activity Id")), techo)

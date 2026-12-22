@@ -11,6 +11,7 @@ from notion_client import APIErrorCode, APIResponseError, Client
 from dotenv import load_dotenv
 import json
 import os
+import re
 import sys
 import time
 
@@ -33,6 +34,27 @@ def is_dry_run():
 
 def now_madrid():
     return datetime.now(MADRID_TZ)
+
+
+# ---------------------------------------------------------------------------
+# Prefijos de sesión, comunes a actividades, Plan y Calendar:
+# TL (tirada larga), R (rodaje), S (series o umbral), T (tempo), C (competición)
+# ---------------------------------------------------------------------------
+
+_SESSION_PREFIX = re.compile(r"^\s*(TL|R|S|T|C) -")
+_PREFIX_BY_PLAN_TYPE = {"Tirada larga": "TL", "Rodaje": "R", "Series": "S", "Umbral": "S",
+                        "Tempo": "T", "Competición": "C"}
+
+
+def name_prefix(name):
+    """'T - 25' Z3' -> 'T'. None si el nombre no lleva prefijo."""
+    match = _SESSION_PREFIX.match(name or "")
+    return match.group(1) if match else None
+
+
+def session_prefix(name, plan_type):
+    """Prefijo de una sesión del Plan: el de "Sesión" y, si no lleva, el de su "Tipo"."""
+    return name_prefix(name) or _PREFIX_BY_PLAN_TYPE.get(plan_type)
 
 
 # ---------------------------------------------------------------------------
